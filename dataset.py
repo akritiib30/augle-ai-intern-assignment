@@ -113,6 +113,11 @@ def collate(batch):
 
 
 def split_ids(annotation_file, val_fraction=0.15, seed=42):
+    # A saved split next to the annotations wins, so experiments stay comparable.
+    saved = Path(annotation_file).with_name("split.json")
+    if saved.exists() and Path(annotation_file).name == "annotations.json":
+        split = json.loads(saved.read_text(encoding="utf-8"))
+        return split["train"], split["val"]
     coco = json.loads(Path(annotation_file).read_text(encoding="utf-8"))
     # Images with no detections are usually missed labels, not true negatives.
     ids = sorted({a["image_id"] for a in coco["annotations"]})

@@ -254,6 +254,8 @@ def annotate(model_id, box_threshold, text_threshold, max_area_frac):
               f"{len(coco['annotations'])} boxes so far", flush=True)
     validate_coco(coco)
     COCO_PATH.write_text(json.dumps(coco), encoding="utf-8")
+    # A saved split belongs to the labels it was made from.
+    COCO_PATH.with_name("split.json").unlink(missing_ok=True)
     print(f"[annotate] images={len(coco['images'])} "
           f"annotations={len(coco['annotations'])} -> {COCO_PATH} (schema OK)")
 

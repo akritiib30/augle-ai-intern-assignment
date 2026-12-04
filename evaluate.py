@@ -106,7 +106,7 @@ def main():
     ap = {names[c]: round(average_precision(records[c], totals[c]), 4) for c in records}
     report = {"val_images": len(data), "reference_boxes": sum(totals.values()),
               "AP50_per_class": ap, "mAP50": round(sum(ap.values()) / len(ap), 4),
-              "note": "scored against unverified zero-shot labels"}
+              "note": "scored against zero-shot labels filtered by an AI review"}
     out = Path(args.out)
     (out / "eval.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     save_image(make_grid(pictures, nrow=4).float() / 255, out / "val_predictions.jpg")
