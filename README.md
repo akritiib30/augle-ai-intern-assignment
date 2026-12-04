@@ -14,7 +14,7 @@ printed circuit board (PCB) components.
 | Dataset, augmentation, training | Run: 30 epochs on CPU |
 | Evaluation | Run: mAP50 0.124 (weak, see limitations) |
 | Audit tool functions | Run directly, output below |
-| LLM tool-calling and retrieval (Gemini) | **Code written, not yet run** (no API key at the time of the run) |
+| LLM tool-calling and retrieval (Gemini) | Run: 4 of 4 demo questions answered |
 | Segmentation masks (SAM) | **Not implemented**, boxes only |
 
 ## Setup
@@ -38,7 +38,7 @@ python train.py --epochs 30
 python evaluate.py
 tensorboard --logdir runs/tensorboard
 
-# needs the GEMINI_API_KEY environment variable
+# needs the GEMINI_API_KEY environment variable (GEMINI_MODEL is optional)
 python llm_auditor.py --demo
 ```
 
@@ -121,19 +121,27 @@ are in `data/sources.csv`.
 ## Auditor
 
 `llm_auditor.py` indexes one text chunk per image and per training epoch (200 chunks)
-in an in-memory cosine-similarity store over Gemini embeddings. Gemini can call
-`search_records`, `audit_small_bboxes`, `analyze_class_distribution` and
-`audit_aspect_ratios`. All numbers are computed in Python from the COCO file.
+in an in-memory cosine-similarity store over Gemini embeddings (`gemini-embedding-001`).
+The model (`gemini-3.5-flash-lite`) can call `search_records`, `audit_small_bboxes`,
+`analyze_class_distribution`, `audit_aspect_ratios` and `get_training_history`.
+All numbers come from Python tools that read the COCO file and training log. Tools
+are switched off on the last turn so that the model has to answer.
 
-The LLM loop **has not been run yet**. The audit functions were run directly:
+Real run, shortened. The full output is in `logs/auditor_demo.log`.
 
-```
-audit_small_bboxes(min_area_px=256)    -> 0 of 375 boxes flagged
-audit_small_bboxes(min_area_px=10000)  -> 27 flagged, smallest 2975 px
-analyze_class_distribution()           -> 14.7% / 55.5% / 29.9%
-                                          suggested weights 2.27 / 0.60 / 1.12
-audit_aspect_ratios(max_ratio=5.0)     -> 4 flagged, worst 6.63
-```
+| Question | Tools called | Result |
+|---|---|---|
+| Small boxes at 256 and 10000 px | `audit_small_bboxes` twice | 0 and 27 of 375 boxes |
+| Class imbalance and weights | `analyze_class_distribution` | 55.5% / 29.9% / 14.7%, weights 0.60 / 1.12 / 2.27 |
+| Loss over the epochs | `get_training_history` | best validation loss 3.161 at epoch 23 |
+| Was epoch 2 unusual? | `search_records`, `get_training_history` | yes, a spike to 9.09 |
+
+**Check the wording of LLM answers.** In the last answer the model said validation
+loss then "steadily decreases". It does not: it rises again at some epochs (for
+example 4.07 at epoch 4 and 3.90 at epoch 8). The tool values are correct.
+
+An earlier run failed on the loss question: retrieval returns only five records, so
+the model kept searching until the turn limit. `get_training_history` fixes this.
 
 The suggested class weights are a recommendation only; training did not use them.
 

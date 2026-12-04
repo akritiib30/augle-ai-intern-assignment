@@ -1,0 +1,44 @@
+model=gemini-3.5-flash-lite indexed_chunks=200
+
+QUESTION: Audit for small boxes at 256 and at 10000 square pixels. Are any likely to be label noise?
+TOOL CALL: audit_small_bboxes({'min_area_px': 256})
+TOOL RESULT: {"min_area_px": 256, "total_boxes": 375, "flagged_count": 0, "smallest": []}
+TOOL CALL: audit_small_bboxes({'min_area_px': 10000})
+TOOL RESULT: {"min_area_px": 10000, "total_boxes": 375, "flagged_count": 27, "smallest": [{"annotation_id": 3, "file": "pcb_0001.jpg", "area_px": 2975.3, "image_area_pct": 0.2712}, {"annotation_id": 310, "file": "pcb_0142.jpg", "area_px": 3635.4, "image_area_pct": 0.3945}, {"annotation_id": 161, "file": "pcb_0075.jpg", "area_px": 4233.8, "image_area_pct": 0.3445}, {"annotation_id": 351, "file": "pcb_0162.jpg", "area_px": 5347.2, "image_area_pct": 0.4352}, {"annotation_id": 140, "file": "pcb_0066.jpg", "area_px": 5553.3, "image_area_pct": 0.5627}, {"annotation_id": 134, "file": "pcb_0064.jpg", "area_px": 58
+ANSWER: Based on the audits:
+
+- **At 256 square pixels (`min_area_px: 256`)**: There are **0** flagged boxes out of 375 total boxes. No boxes are below 256 square pixels.
+- **At 10,000 square pixels (`min_area_px: 10000`)**: There are **27** flagged boxes out of 375 total boxes (meaning 27 boxes have an area smaller than 10,000 square pixels). 
+
+Because these labels come from an unverified zero-shot model, any boxes falling into the smaller end of this range (such as the smallest one at approximately 2,975.3 square pixels) should be manually inspected for potential inaccuracies or label noise.
+
+QUESTION: Is the dataset class-imbalanced? Suggest loss weights.
+TOOL CALL: analyze_class_distribution({})
+TOOL RESULT: {"total_boxes": 375, "classes": {"capacitor": {"count": 55, "percent": 14.7, "suggested_weight": 2.273}, "integrated circuit chip": {"count": 208, "percent": 55.5, "suggested_weight": 0.601}, "connector": {"count": 112, "percent": 29.9, "suggested_weight": 1.116}}}
+ANSWER: Yes, the dataset is class-imbalanced. There are 375 total boxes across 3 classes:
+
+* **integrated circuit chip**: 208 boxes (55.5%), suggested weight: **0.601**
+* **connector**: 112 boxes (29.9%), suggested weight: **1.116**
+* **capacitor**: 55 boxes (14.7%), suggested weight: **2.273**
+
+QUESTION: How did training and validation loss change over the epochs?
+TOOL CALL: get_training_history({})
+TOOL RESULT: {"epochs_run": 30, "best_epoch": 23, "best_val_loss": 3.1606, "history": [{"epoch": 1, "train_loss": 4.933, "val_loss": 5.2209}, {"epoch": 2, "train_loss": 3.823, "val_loss": 9.0949}, {"epoch": 3, "train_loss": 3.791, "val_loss": 3.8589}, {"epoch": 4, "train_loss": 3.687, "val_loss": 4.0696}, {"epoch": 5, "train_loss": 3.5662, "val_loss": 3.8032}, {"epoch": 6, "train_loss": 3.5176, "val_loss": 3.6035}, {"epoch": 7, "train_loss": 3.4706, "val_loss": 3.7341}, {"epoch": 8, "train_loss": 3.3601, "val_loss": 3.9008}, {"epoch": 9, "train_loss": 3.3405, "val_loss": 3.5001}, {"epoch": 10, "train_loss"
+ANSWER: Over the 30 epochs of training, the training and validation loss changed as follows:
+
+- **Training loss** started at **4.933** on epoch 1 and steadily decreased throughout the training run, reaching **2.2897** by epoch 30.
+- **Validation loss** started at **5.2209** on epoch 1, experienced a sharp spike to **9.0949** on epoch 2, and then generally trended downward. It reached its lowest point (best validation loss) of **3.1606** at epoch 23 before plateauing around 3.20 in the final epochs.
+
+QUESTION: Search the records for training epoch 2. Was its validation loss unusual?
+TOOL CALL: search_records({'query': 'epoch 2'})
+TOOL RESULT: {"results": ["Training epoch 2: train loss 3.823, validation loss 9.0949, learning rate 9.97e-04.", "Training epoch 29: train loss 2.2627, validation loss 3.2071, learning rate 1.09e-05.", "Training epoch 28: train loss 2.3248, validation loss 3.1833, learning rate 2.45e-05.", "Training epoch 22: train loss 2.5773, validation loss 3.2219, learning rate 2.06e-04.", "Training epoch 23: train loss 2.5789, validation loss 3.1606, learning rate 1.65e-04."]}
+TOOL CALL: get_training_history({})
+TOOL RESULT: {"epochs_run": 30, "best_epoch": 23, "best_val_loss": 3.1606, "history": [{"epoch": 1, "train_loss": 4.933, "val_loss": 5.2209}, {"epoch": 2, "train_loss": 3.823, "val_loss": 9.0949}, {"epoch": 3, "train_loss": 3.791, "val_loss": 3.8589}, {"epoch": 4, "train_loss": 3.687, "val_loss": 4.0696}, {"epoch": 5, "train_loss": 3.5662, "val_loss": 3.8032}, {"epoch": 6, "train_loss": 3.5176, "val_loss": 3.6035}, {"epoch": 7, "train_loss": 3.4706, "val_loss": 3.7341}, {"epoch": 8, "train_loss": 3.3601, "val_loss": 3.9008}, {"epoch": 9, "train_loss": 3.3405, "val_loss": 3.5001}, {"epoch": 10, "train_loss"
+ANSWER: Yes, the validation loss for training epoch 2 was unusual. 
+
+According to the training history:
+- **Epoch 1:** validation loss was `5.2209`
+- **Epoch 2:** validation loss spiked to `9.0949` (with a train loss of `3.823`)
+- **Epoch 3:** validation loss dropped back down to `3.8589`
+
+This sudden spike at epoch 2 is an outlier compared to the rest of the training run, where validation losses steadily decrease into the 3.1–3.8 range.

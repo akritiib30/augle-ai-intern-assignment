@@ -16,7 +16,7 @@ import numpy as np
 
 ANNOTATIONS = Path("data/annotations.json")
 TRAIN_LOG = Path("runs/train_log.jsonl")
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 EMBED_MODEL = os.environ.get("GEMINI_EMBED_MODEL", "gemini-embedding-001")
 
 
@@ -71,6 +71,17 @@ def audit_aspect_ratios(max_ratio: float = 5.0) -> dict:
     return {"max_ratio": max_ratio, "flagged_count": len(flagged), "worst": flagged[:10]}
 
 
+def get_training_history() -> dict:
+    """Every epoch of the training log, in order. Use for questions about trends."""
+    if not TRAIN_LOG.exists():
+        return {"error": "no training log found"}
+    rows = [json.loads(line) for line in TRAIN_LOG.read_text(encoding="utf-8").splitlines()]
+    best = min(rows, key=lambda r: r["val_loss"])
+    return {"epochs_run": len(rows), "best_epoch": best["epoch"],
+            "best_val_loss": best["val_loss"],
+            "history": [{k: r[k] for k in ("epoch", "train_loss", "val_loss")} for r in rows]}
+
+
 # ---------------------------------------------------------------- vector store
 
 def build_chunks():
@@ -119,7 +130,7 @@ def with_retry(call, attempts=4):
         try:
             return call()
         except Exception as exc:
-            transient = any(code in str(exc) for code in ("429", "500", "503"))
+            transient = any(code in str(exc) for code in ("429", "500", "503", "504"))
             if not transient or attempt == attempts - 1:
                 raise
             time.sleep(30 * (attempt + 1))
@@ -135,7 +146,8 @@ def ask(client, store, question, max_turns=6):
         return {"results": store.search(query)}
 
     tools = {f.__name__: f for f in (search_records, audit_small_bboxes,
-                                     analyze_class_distribution, audit_aspect_ratios)}
+                                     analyze_class_distribution, audit_aspect_ratios,
+                                     get_training_history)}
     config = types.GenerateContentConfig(
         system_instruction=("You audit an object-detection dataset. Get every number from "
                             "the tools; never estimate or compute it yourself. The labels "
@@ -144,7 +156,12 @@ def ask(client, store, question, max_turns=6):
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
     contents = [types.Content(role="user", parts=[types.Part(text=question)])]
     print(f"\nQUESTION: {question}")
-    for _ in range(max_turns):
+    # On the last turn tools are switched off, so the model has to answer.
+    final = config.model_copy(update={"tool_config": types.ToolConfig(
+        function_calling_config=types.FunctionCallingConfig(mode="NONE"))})
+    for turn in range(max_turns):
+        if turn == max_turns - 1:
+            config = final
         response = with_retry(lambda: client.models.generate_content(
             model=MODEL, contents=contents, config=config))
         calls = response.function_calls
@@ -177,13 +194,17 @@ def main():
         raise SystemExit("Set the GEMINI_API_KEY environment variable first.")
     from google import genai
 
-    client = genai.Client()
+    from google.genai import types
+
+    # Without a time limit a stalled request can hang for many minutes.
+    client = genai.Client(http_options=types.HttpOptions(timeout=90_000))
     store = VectorStore(client, build_chunks())
     print(f"model={MODEL} indexed_chunks={len(store.chunks)}")
     questions = [args.question] if args.question else [
         "Audit for small boxes at 256 and at 10000 square pixels. Are any likely to be label noise?",
         "Is the dataset class-imbalanced? Suggest loss weights.",
-        "Using the training log records, how did validation loss change?",
+        "How did training and validation loss change over the epochs?",
+        "Search the records for training epoch 2. Was its validation loss unusual?",
     ]
     for question in questions:
         ask(client, store, question)
