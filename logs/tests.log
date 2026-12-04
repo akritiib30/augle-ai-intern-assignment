@@ -1,0 +1,6 @@
+PASS test_letterbox_maps_box
+PASS test_flip_box_and_polygon_agree
+PASS test_box_outside_canvas_is_dropped
+PASS test_validator_rejects_bad_box
+PASS test_label_and_url_helpers
+PASS test_model_and_loss

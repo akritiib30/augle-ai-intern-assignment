@@ -1,0 +1,5 @@
+audit_small_bboxes({'min_area_px': 256}) -> {"min_area_px": 256, "total_boxes": 375, "flagged_count": 0, "smallest": []}
+audit_small_bboxes({'min_area_px': 10000}) -> {"min_area_px": 10000, "total_boxes": 375, "flagged_count": 27, "smallest": [{"annotation_id": 3, "file": "pcb_0001.jpg", "area_px": 2975.3, "image_area_pct": 0.2712}, {"annotation_id": 310, "file": "pcb_0142.jpg", "area_px": 3635.4, "image_area_pct": 0.3945}, {"annotation_id": 161, "file": "pcb_0075.jpg", "area_px": 4233.8, "image_area_pct": 0.3445}]}
+analyze_class_distribution({}) -> {"total_boxes": 375, "classes": {"capacitor": {"count": 55, "percent": 14.7, "suggested_weight": 2.273}, "integrated circuit chip": {"count": 208, "percent": 55.5, "suggested_weight": 0.601}, "connector": {"count": 112, "percent": 29.9, "suggested_weight": 1.116}}}
+audit_aspect_ratios({'max_ratio': 5.0}) -> {"max_ratio": 5.0, "flagged_count": 4, "worst": [{"annotation_id": 181, "image_id": 83, "ratio": 6.63}, {"annotation_id": 161, "image_id": 75, "ratio": 6.3}, {"annotation_id": 282, "image_id": 131, "ratio": 5.92}]}
+chunks for vector store: 200

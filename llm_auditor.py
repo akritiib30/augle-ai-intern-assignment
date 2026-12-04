@@ -181,7 +181,7 @@ def main():
     store = VectorStore(client, build_chunks())
     print(f"model={MODEL} indexed_chunks={len(store.chunks)}")
     questions = [args.question] if args.question else [
-        "Audit boxes smaller than 256 square pixels. Are any likely to be label noise?",
+        "Audit for small boxes at 256 and at 10000 square pixels. Are any likely to be label noise?",
         "Is the dataset class-imbalanced? Suggest loss weights.",
         "Using the training log records, how did validation loss change?",
     ]

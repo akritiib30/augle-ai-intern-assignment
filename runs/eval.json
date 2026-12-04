@@ -1,0 +1,11 @@
+{
+  "val_images": 22,
+  "reference_boxes": 49,
+  "AP50_per_class": {
+    "capacitor": 0.1368,
+    "integrated circuit chip": 0.1633,
+    "connector": 0.0722
+  },
+  "mAP50": 0.1241,
+  "note": "scored against unverified zero-shot labels"
+}
